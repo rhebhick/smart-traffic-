@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Smart Traffic</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            color: #111;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 430px;
+            margin: auto;
+            padding: 25px 20px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        h3 {
+            margin-bottom: 12px;
+        }
+
+        .directions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .direction {
+            border: none;
+            padding: 18px;
+            border-radius: 15px;
+            background: white;
+            font-size: 17px;
+            cursor: pointer;
+            box-shadow: 0 3px 10px #ddd;
+        }
+
+        .direction.selected {
+            background: #111;
+            color: white;
+        }
+
+        .signal-card {
+            margin-top: 25px;
+            background: white;
+            border-radius: 25px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 5px 20px #ddd;
+        }
+
+        .light {
+            width: 75px;
+            height: 75px;
+            border-radius: 50%;
+            margin: auto;
+            background: #ccc;
+        }
+
+        .green {
+            background: #16a34a;
+        }
+
+        .yellow {
+            background: #eab308;
+        }
+
+        .red {
+            background: #dc2626;
+        }
+
+        .status {
+            font-size: 22px;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+
+        .countdown {
+            font-size: 70px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .next {
+            color: #666;
+        }
+
+        .connection {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 14px;
+            color: #666;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🚦 Smart Traffic</h1>
+
+    <div class="subtitle">
+        Live Traffic Signal Information
+    </div>
+
+    <h3>Select your direction</h3>
+
+    <div class="directions">
+
+        <button class="direction" data-direction="N">
+            ↑ North
+        </button>
+
+        <button class="direction" data-direction="S">
+            ↓ South
+        </button>
+
+        <button class="direction" data-direction="E">
+            → East
+        </button>
+
+        <button class="direction" data-direction="W">
+            ← West
+        </button>
+
+    </div>
+
+
+    <div class="signal-card">
+
+        <div id="light" class="light"></div>
+
+        <div id="status" class="status">
+            Select your direction
+        </div>
+
+        <div id="countdown" class="countdown">
+            --
+        </div>
+
+        <div>
+            seconds remaining
+        </div>
+
+        <p id="next" class="next">
+            Waiting for traffic data...
+        </p>
+
+    </div>
+
+
+    <div id="connection" class="connection">
+        🔴 Waiting for controller
+    </div>
+
+</div>
+
+
+<script>
+
+let selectedDirection = null;
+
+
+// Direction buttons
+document.querySelectorAll(".direction").forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        document.querySelectorAll(".direction").forEach(btn => {
+            btn.classList.remove("selected");
+        });
+
+        button.classList.add("selected");
+
+        selectedDirection = button.dataset.direction;
+
+        updateDisplay();
+
+    });
+
+});
+
+
+// Get traffic information from Flask
+async function getTrafficState() {
+
+    try {
+
+        const response = await fetch("/api/state");
+
+        const data = await response.json();
+
+        window.trafficData = data;
+
+        document.getElementById("connection").innerText =
+            "🟢 Controller connected";
+
+        updateDisplay();
+
+    }
+
+    catch (error) {
+
+        document.getElementById("connection").innerText =
+            "🔴 Controller disconnected";
+
+    }
+
+}
+
+
+// Update website display
+function updateDisplay() {
+
+    if (!selectedDirection || !window.trafficData) {
+        return;
+    }
+
+    const data = window.trafficData;
+
+    const light = document.getElementById("light");
+    const status = document.getElementById("status");
+    const countdown = document.getElementById("countdown");
+    const next = document.getElementById("next");
+
+
+    let green = false;
+
+
+    // NS signal
+    if (data.direction === "NS") {
+
+        if (
+            selectedDirection === "N" ||
+            selectedDirection === "S"
+        ) {
+            green = true;
+        }
+
+    }
+
+
+    // EW signal
+    if (data.direction === "EW") {
+
+        if (
+            selectedDirection === "E" ||
+            selectedDirection === "W"
+        ) {
+            green = true;
+        }
+
+    }
+
+
+    light.className = "light";
+
+
+    // Yellow
+    if (data.state === "YELLOW") {
+
+        light.classList.add("yellow");
+
+        status.innerText = "🟡 YELLOW";
+
+        next.innerText = "Signal changing...";
+
+    }
+
+
+    // Green
+    else if (green) {
+
+        light.classList.add("green");
+
+        status.innerText = "🟢 GREEN";
+
+        next.innerText = "You can proceed";
+
+    }
+
+
+    // Red
+    else {
+
+        light.classList.add("red");
+
+        status.innerText = "🔴 RED";
+
+        next.innerText = "Please wait";
+
+    }
+
+
+    countdown.innerText =
+        Math.max(0, Math.ceil(data.remaining));
+
+}
+
+
+// Check controller every 500 milliseconds
+setInterval(getTrafficState, 500);
+
+
+// First request
+getTrafficState();
+
+</script>
+
+</body>
+</html>
